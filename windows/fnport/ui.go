@@ -1454,7 +1454,7 @@ func (v *view) themeCard(gtx C) D {
 		kids := v.sectionTitle("Оформление", "")
 		kids = append(kids, layout.Rigid(func(gtx C) D {
 			return layout.Flex{}.Layout(gtx,
-				v.radio("system", "Как в Windows", &v.theme), hspace(18),
+				v.radio("system", "Как в системе", &v.theme), hspace(18),
 				v.radio("dark", "Тёмная", &v.theme), hspace(18),
 				v.radio("light", "Светлая", &v.theme))
 		}))
@@ -1519,7 +1519,7 @@ func (v *view) fakeCard(gtx C) D {
 func (v *view) aboutCard(gtx C) D {
 	return v.card(gtx, func(gtx C) D {
 		kids := v.sectionTitle("О программе", "fnport "+version+", открытый код: github.com/YUNGSLXRD/fnport. "+
-			"Внутри Wintun, gVisor, Gio, шрифт Inter и другие библиотеки с открытыми лицензиями.")
+			"Внутри gVisor, Gio, шрифт Inter и другие библиотеки с открытыми лицензиями.")
 		kids = append(kids, layout.Rigid(func(gtx C) D { return v.button(gtx, &v.licenses, "Лицензии", false, true) }))
 		return layout.Flex{Axis: layout.Vertical}.Layout(gtx, kids...)
 	})

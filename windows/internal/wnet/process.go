@@ -19,13 +19,13 @@ type ProcessOwner struct {
 }
 
 var (
-	ErrProcessUnsupported = errors.New("process ownership is only supported on Windows")
+	ErrProcessUnsupported = errors.New("process ownership is unavailable on this platform")
 	ErrOwnerNotFound      = errors.New("connection owner not found")
 	ErrOwnerAmbiguous     = errors.New("connection ownership is ambiguous")
 )
 
-// ProcessConnection is a point-in-time native endpoint observation. UDP has no
-// remote endpoint: its table proves a bind, not traffic to a particular peer.
+// ProcessConnection is a point-in-time native endpoint observation. Unconnected
+// UDP sockets have no remote endpoint: a bind does not prove traffic to a peer.
 type ProcessConnection struct {
 	Protocol      uint8
 	Local, Remote netip.AddrPort
@@ -103,7 +103,7 @@ func (c *processTableCache) executable(pid uint32) (string, error) {
 
 // ConnectionOwner looks up an outbound local-to-remote tuple. Native tables are
 // cached for at most 200ms; a result is a snapshot, not a security boundary (PIDs
-// and ports can be reused). UDP cannot distinguish peers or competing owners.
+// and ports can be reused). Unconnected UDP cannot distinguish peers.
 func ConnectionOwner(proto uint8, src, dst netip.AddrPort) (ProcessOwner, error) {
 	c, ok := processTables[proto]
 	if !ok {
@@ -191,6 +191,10 @@ func matchProcessOwner(rows []processRow, proto uint8, src, dst netip.AddrPort) 
 				processAddrMatches(r.local.Addr(), src.Addr()) && r.remote.Port() == dst.Port() &&
 				r.remote.Addr().WithZone("") == dst.Addr().WithZone("") && processAddrMatches(r.remote.Addr(), dst.Addr())
 		} else {
+			// Linux also reports the peer of a connected UDP socket.
+			if r.remote.IsValid() && r.remote != dst {
+				continue
+			}
 			candidate = processAddrMatches(r.local.Addr(), src.Addr())
 			// An observed IPv4 packet from src.Port() where the only socket bound to that port
 			// is an IPv6 wildcard ([::]:port) comes from a dual-stack socket (IPV6_V6ONLY=0).

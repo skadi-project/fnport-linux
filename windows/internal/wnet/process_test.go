@@ -188,7 +188,7 @@ func TestProcessAPIValidationAndStubs(t *testing.T) {
 	if _, err := ConnectionOwner(6, src, netip.MustParseAddrPort("[::1]:443")); err == nil {
 		t.Fatal("accepted mismatched families")
 	}
-	if runtime.GOOS != "windows" {
+	if runtime.GOOS != "windows" && runtime.GOOS != "linux" {
 		if _, err := ConnectionOwner(6, src, dst); !errors.Is(err, ErrProcessUnsupported) {
 			t.Fatal(err)
 		}

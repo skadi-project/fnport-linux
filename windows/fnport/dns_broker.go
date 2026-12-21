@@ -108,7 +108,7 @@ func (b *winDNSBroker) ensureRoute(ip netip.Addr) (added, ready bool) {
 	}
 	if err := b.addRoute(netip.PrefixFrom(ip, 32)); err != nil {
 		if !b.retryRoutes {
-			logf("Подключения: Windows не добавила маршрут к сервису. Повторю при обновлении адресов")
+			logf("Подключения: не удалось добавить маршрут к сервису. Повторю при обновлении адресов")
 		}
 		b.retryRoutes = true
 		return false, false

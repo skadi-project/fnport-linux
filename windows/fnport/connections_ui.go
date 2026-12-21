@@ -6,6 +6,7 @@ import (
 	"image"
 	"image/color"
 	"path/filepath"
+	"runtime"
 	"sort"
 	"strings"
 	"time"
@@ -628,6 +629,10 @@ func (v *view) connectionModeSelector(gtx C) D {
 }
 
 func (v *view) connectionProcessEditor(gtx C, editor *widget.Editor, p *connectionProcessPicker) D {
+	pick, manual, example := "Выбрать .exe", "Вписать имена .exe вручную", "browser.exe"
+	if runtime.GOOS == "linux" {
+		pick, manual, example = "Выбрать процессы", "Вписать имена вручную", "firefox"
+	}
 	changed := false
 	for _, row := range p.rows {
 		if row.checked.Update(gtx) {
@@ -675,7 +680,7 @@ func (v *view) connectionProcessEditor(gtx C, editor *widget.Editor, p *connecti
 			}),
 			hspace(12),
 			layout.Rigid(func(gtx C) D {
-				return v.smallButton(gtx, &p.button, "Выбрать .exe", true)
+				return v.smallButton(gtx, &p.button, pick, true)
 			}))
 	}
 
@@ -729,11 +734,11 @@ func (v *view) connectionProcessEditor(gtx C, editor *widget.Editor, p *connecti
 		}),
 		vspace(8),
 		layout.Rigid(func(gtx C) D {
-			return v.smallButton(gtx, &p.manual, "Вписать имена .exe вручную", true)
+			return v.smallButton(gtx, &p.manual, manual, true)
 		}))
 	if p.manualOpen {
 		kids = append(kids, vspace(8), layout.Rigid(func(gtx C) D {
-			return v.field(gtx, editor, "browser.exe (по одному имени файла в строке)", 2)
+			return v.field(gtx, editor, example+" (по одному имени файла в строке)", 2)
 		}))
 	}
 	if p.errorMessage != "" {
@@ -1263,20 +1268,27 @@ func (v *view) connectionsBody(gtx C) D {
 			if disabled || modeOff {
 				gtx = gtx.Disabled()
 			}
-			kids := v.sectionTitle("Свои домены и приложения", "По одному домену в строке, поддомены включаются автоматически. Список обновляется без перезапуска.")
+			kids := v.sectionTitle("Свои домены и приложения", "По одному домену в строке, поддомены включаются автоматически. Список доменов обновляется без перезапуска.")
 			kids = append(kids,
 				layout.Rigid(func(gtx C) D {
 					return v.field(gtx, &cv.domains, "Например, example.org", 3)
-				}),
+				}))
+			title := "Приложения целиком (.exe)"
+			if runtime.GOOS == "linux" {
+				title = "Приложения по имени исполняемого файла"
+			}
+			kids = append(kids,
 				vspace(12),
 				layout.Rigid(v.divider),
 				vspace(10),
-				layout.Rigid(v.label(13, colText, "Приложения целиком (.exe)").Layout),
+				layout.Rigid(v.label(13, colText, title).Layout),
 				vspace(4),
 				layout.Rigid(func(gtx C) D {
 					return v.connectionProcessEditor(gtx, &cv.processes, &cv.picker)
-				}),
-				layout.Rigid(v.windowsDNSRetryRow))
+				}))
+			if runtime.GOOS != "linux" {
+				kids = append(kids, layout.Rigid(v.windowsDNSRetryRow))
+			}
 			if traceAvailable() {
 				kids = append(kids, vspace(10), layout.Rigid(func(gtx C) D {
 					return v.smallButton(gtx, &cv.traceOpen, "Диагностика (devtrace)", true)

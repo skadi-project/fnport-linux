@@ -330,8 +330,10 @@ type connectionTransport struct {
 
 type connectionCommand func(context.Context, ...string) *exec.Cmd
 
+var coreFilename = "sing-box.exe"
+
 func startConnection(ctx context.Context, s connectionSettings, iface string) (*connectionTransport, error) {
-	path := filepath.Join(appDir(), "sing-box.exe")
+	path := filepath.Join(executableDir(), coreFilename)
 	return startConnectionCommand(ctx, s, iface, func(ctx context.Context, args ...string) *exec.Cmd {
 		cmd := exec.CommandContext(ctx, path, args...)
 		cmd.Dir = appDir()
@@ -383,7 +385,7 @@ func runConnectionCore(ctx context.Context, s connectionSettings, iface string, 
 	err = versionCmd.Run()
 	if err != nil || !strings.HasPrefix(version.text, "sing-box version "+connectionCoreVersion+"\n") {
 		cancel()
-		return nil, errors.New("bundled sing-box.exe must be official version " + connectionCoreVersion)
+		return nil, errors.New("bundled " + coreFilename + " must be official version " + connectionCoreVersion)
 	}
 	check := command(checkCtx, "check", "-c", "stdin")
 	connectionPrepareCommand(check)
@@ -405,7 +407,7 @@ func runConnectionCore(ctx context.Context, s connectionSettings, iface string, 
 	started := time.Now()
 	if cmd.Start() != nil {
 		stop()
-		return nil, errors.New("cannot start bundled sing-box.exe")
+		return nil, errors.New("cannot start bundled " + coreFilename)
 	}
 	bootstrap.Start(life)
 	c := &connectionTransport{address: net.JoinHostPort("127.0.0.1", fmt.Sprint(port)), user: user, password: password, udpSupported: udp,

@@ -64,15 +64,12 @@ func logLines() []string {
 
 // openLog: fnport.log next to the program; the previous one becomes fnport.old.log at 2 MB
 func openLog() {
-	dir := "."
-	if exe, err := os.Executable(); err == nil {
-		dir = filepath.Dir(exe)
-	}
+	dir := appDir()
 	p := filepath.Join(dir, "fnport.log")
 	if st, err := os.Stat(p); err == nil && st.Size() > 2<<20 {
 		os.Rename(p, filepath.Join(dir, "fnport.old.log"))
 	}
-	f, err := os.OpenFile(p, os.O_CREATE|os.O_WRONLY|os.O_APPEND, 0o644)
+	f, err := os.OpenFile(p, os.O_CREATE|os.O_WRONLY|os.O_APPEND, 0o600)
 	if err != nil {
 		return
 	}
@@ -92,6 +89,7 @@ const (
 )
 
 type controller struct {
+	lifecycle      sync.Mutex // shutdown can overlap a switch or an asynchronous restart
 	fortniteRoutes fortniteRoutes
 
 	applyMu sync.Mutex
@@ -203,10 +201,14 @@ func (c *controller) applyLocked(s settings) error {
 
 	logf("настройки сохранены")
 	if st != stateOn {
-		if info, err := usePhysical(s.Adapter); err == nil {
-			c.mu.Lock()
-			c.iface = info
-			c.mu.Unlock()
+		// Only an adapter change should rebind background sockets. Startup and
+		// the provider check independently refresh the current default route.
+		if old.Adapter != s.Adapter {
+			if info, err := usePhysical(s.Adapter); err == nil {
+				c.mu.Lock()
+				c.iface = info
+				c.mu.Unlock()
+			}
 		}
 	} else if sameRunningConfig(old, s) {
 		if tcp != nil && tcp.dns != nil && (!slices.Equal(s.Connection.Domains, old.Connection.Domains) || s.Connection.RetryWindowsDNS != old.Connection.RetryWindowsDNS) {
@@ -263,6 +265,8 @@ func (c *controller) startFromCheck(rec *settings) error {
 
 // start brings the adapter up and the engine in; a no-op when on
 func (c *controller) start() {
+	c.lifecycle.Lock()
+	defer c.lifecycle.Unlock()
 	c.mu.Lock()
 	if c.st != stateOff {
 		c.mu.Unlock()
@@ -330,7 +334,7 @@ func (c *controller) start() {
 
 	// Only full-process rules need 0.0.0.0/1 + 128.0.0.0/1. Service and domain rules
 	// use interface DNS + dynamic /32 routes (+ Discord voice UDP prefixes when Discord is on),
-	// keeping the rest of the PC's traffic on the native Windows network stack.
+	// keeping the rest of the PC's traffic on the native network stack.
 	cfg.captureAll = set.Connection.Enabled && len(set.Connection.Processes) > 0
 	routed := append([]netip.Prefix(nil), cfg.routes...)
 	if cfg.captureAll {
@@ -342,7 +346,11 @@ func (c *controller) start() {
 			}
 		}
 	}
-	cfg.routes = routed
+	// The /1 routes intercept unrelated applications too. Do not turn their
+	// UDP on game ports into game flows subject to probing and fake packets.
+	if !cfg.captureAll {
+		cfg.routes = routed
+	}
 
 	var tunDNS []netip.Addr
 	if set.Connection.Enabled {
@@ -452,7 +460,7 @@ func (c *controller) start() {
 	c.mu.Lock()
 	c.st, c.cfg, c.iface, c.dev, c.tcp, c.eng, c.since, c.ticker = stateOn, cfg, info, dev, tcp, e, time.Now(), stop
 	c.mu.Unlock()
-	logf("включено: адаптер «fnport», %d сетей; %s", len(cfg.routes), c.fakeLabel())
+	logf("включено: адаптер «fnport», %d сетей; %s", len(routed), c.fakeLabel())
 	go func() {
 		t := time.NewTicker(5 * time.Minute)
 		defer t.Stop()
@@ -470,6 +478,8 @@ func (c *controller) start() {
 
 // stop takes the adapter and its routes down: everything goes direct again
 func (c *controller) stop() {
+	c.lifecycle.Lock()
+	defer c.lifecycle.Unlock()
 	c.mu.Lock()
 	if c.st != stateOn {
 		c.mu.Unlock()

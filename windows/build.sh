@@ -9,9 +9,19 @@ mkdir -p dist
 # Keep cached upstream modules out of the application-wide ./... pattern.
 printf 'module fnport.invalid/build-artifacts\n' > dist/go.mod
 export GOTOOLCHAIN=local CGO_ENABLED=0
+target=windows
+arch=amd64
 BUILD_TAGS=
+if [ "${FNPORT_TARGET:-windows}" = linux ]; then
+	target=linux
+	arch=$(go env GOARCH)
+	if [ "${FNPORT_HEADLESS:-0}" != 1 ]; then
+		export CGO_ENABLED=1
+		BUILD_TAGS=linuxgui,novulkan
+	fi
+fi
 if [ "${FNPORT_DEV_TRACE:-off}" = on ]; then
-	BUILD_TAGS=devtrace
+	BUILD_TAGS=${BUILD_TAGS:+$BUILD_TAGS,}devtrace
 fi
 
 # the fakes are the package's own files, embedded into the program
@@ -26,7 +36,7 @@ licenses() {
 	fi
 	test -f "$go_license" || { echo "Go license not found" >&2; exit 1; }
 	printf '%s\n\n%s\n\n' "== Go $(go env GOVERSION | sed 's/^go//') (standard library and runtime)" "$(cat "$go_license")"
-	GOOS=windows GOARCH=amd64 go list -tags "$BUILD_TAGS" -deps -f '{{with .Module}}{{if not .Main}}{{.Path}} {{.Version}} {{.Dir}}{{end}}{{end}}' "$1" |
+	GOOS=$target GOARCH=$arch go list -tags "$BUILD_TAGS" -deps -f '{{with .Module}}{{if not .Main}}{{.Path}} {{.Version}} {{.Dir}}{{end}}{{end}}' "$1" |
 		sort -u | while read -r mod_path ver dir; do
 			f=$(ls "$dir" | grep -i -E '^(licen[cs]e|copying|unlicense)' | head -n 1)
 			test -n "$f" || { echo "no license file in $mod_path" >&2; exit 1; }
@@ -38,7 +48,9 @@ licenses() {
 # the zip itself carries no loose license or readme files
 {
 	licenses ./fnport
-	printf '%s\n\n%s\n\n' "== Wintun (wintun.dll), WireGuard LLC" "$(cat third_party/wintun-LICENSE.txt)"
+	if [ "$target" = windows ]; then
+		printf '%s\n\n%s\n\n' "== Wintun (wintun.dll), WireGuard LLC" "$(cat third_party/wintun-LICENSE.txt)"
+	fi
 	printf '%s\n\n%s\n\n' "== wgcf (the WARP registration request and TLS fingerprint), ViRb3" "$(cat third_party/wgcf-LICENSE.txt)"
 	printf '%s\n\n%s\n\n' "== Inter font" "$(cat internal/fonts/OFL.txt)"
 	printf '%s\n\n%s\n' "== Fake QUIC Initials (fakes/*.bin), from zapret" "$(cat ../fnport/files/quic_initial_vk_com.bin.LICENSE)"
@@ -47,6 +59,12 @@ licenses() {
 		cat "$FNPORT_SING_BOX_DIR/LICENSE" third_party/sing-box-GPL-3.0.txt third_party/sing-box-SOURCES.txt
 	fi
 } > fnport/licenses.txt
+
+if [ "$target" = linux ]; then
+	GOOS=linux go build -tags "$BUILD_TAGS" -trimpath -ldflags "-s -w -X main.version=$VER" -o dist/fnport ./fnport
+	ls -lh dist/fnport
+	exit 0
+fi
 
 go vet -tags "$BUILD_TAGS" ./...
 GOOS=windows GOARCH=amd64 go vet -tags "$BUILD_TAGS" ./...

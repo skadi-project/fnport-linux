@@ -58,7 +58,16 @@ func defaultSettings() settings {
 	}
 }
 
+var profileDir string
+
 func appDir() string {
+	if profileDir != "" {
+		return profileDir
+	}
+	return executableDir()
+}
+
+func executableDir() string {
 	if exe, err := os.Executable(); err == nil {
 		return filepath.Dir(exe)
 	}
