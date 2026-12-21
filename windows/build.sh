@@ -4,6 +4,18 @@
 # Needs Go (the version in go.mod or newer) and zip; runs on Linux and macOS.
 set -eu
 cd "$(dirname "$0")"
+if ! command -v go >/dev/null 2>&1; then
+	cat >&2 <<'EOF'
+fnport: команда go не найдена.
+Установите Go 1.25 или новее и повторите сборку. Например:
+  Arch Linux:   sudo pacman -S --needed go
+  Debian/Ubuntu: sudo apt install golang-go
+
+Если Go установлен вручную, добавьте его в PATH, например:
+  export PATH=/usr/local/go/bin:$PATH
+EOF
+	exit 127
+fi
 VER=${1:-$(git describe --tags --always 2>/dev/null || echo dev)}
 mkdir -p dist
 # Keep cached upstream modules out of the application-wide ./... pattern.
@@ -30,11 +42,35 @@ cp ../fnport/files/quic_initial_*.bin internal/fakes/
 # licenses PKG: the license texts of Go and of every module compiled into PKG for Windows
 licenses() {
 	printf '%s\n\n' "Licenses of the Go code compiled into this program."
-	go_license="$(go env GOROOT)/LICENSE"
-	if [ ! -f "$go_license" ]; then
-		go_license="$(go env GOROOT)/../LICENSE"
+	go_root=$(go env GOROOT)
+	go_license=${FNPORT_GO_LICENSE:-}
+	if [ -z "$go_license" ]; then
+		for candidate in \
+		"$go_root/LICENSE" \
+		"$go_root/../LICENSE" \
+		"$go_root/../share/doc/go/copyright" \
+		"$go_root/../share/doc/golang/copyright" \
+		/usr/share/doc/go/copyright \
+		/usr/share/doc/golang/copyright \
+		/usr/share/doc/golang-*/copyright \
+		/usr/share/doc/golang-go/copyright \
+		/usr/share/licenses/go/LICENSE \
+		/usr/share/licenses/golang/LICENSE; do
+			if [ -f "$candidate" ]; then
+				go_license=$candidate
+				break
+			fi
+		done
 	fi
-	test -f "$go_license" || { echo "Go license not found" >&2; exit 1; }
+	if [ -z "$go_license" ]; then
+		cat >&2 <<EOF
+fnport: лицензия Go не найдена.
+Проверьте установку Go или задайте путь к файлу лицензии через FNPORT_GO_LICENSE.
+GOROOT: $go_root
+EOF
+		exit 1
+	fi
+	test -f "$go_license" || { echo "fnport: файл FNPORT_GO_LICENSE не найден: $go_license" >&2; exit 1; }
 	printf '%s\n\n%s\n\n' "== Go $(go env GOVERSION | sed 's/^go//') (standard library and runtime)" "$(cat "$go_license")"
 	GOOS=$target GOARCH=$arch go list -tags "$BUILD_TAGS" -deps -f '{{with .Module}}{{if not .Main}}{{.Path}} {{.Version}} {{.Dir}}{{end}}{{end}}' "$1" |
 		sort -u | while read -r mod_path ver dir; do

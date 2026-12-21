@@ -4,7 +4,7 @@ Linux версия запускается на игровом ПК и напра
 
 ## Сборка
 
-Для сборки нужны Go 1.25 или новее и заголовочные файлы X11, Wayland и EGL. Например, в Arch Linux:
+Для сборки нужны Go 1.25 или новее и заголовочные файлы X11, Wayland и EGL. Если при запуске скрипта появляется `go: command not found`, установите Go и добавьте его в `PATH`. Если Go установлен нестандартно и скрипт не находит файл лицензии, задайте `FNPORT_GO_LICENSE=/путь/к/лицензии/Go`. Например, в Arch Linux:
 
 ```sh
 sudo pacman -S --needed go gcc pkgconf libcap libx11 libxkbcommon libxkbcommon-x11 libxcursor libxfixes wayland wayland-protocols libglvnd xdg-utils
@@ -30,7 +30,9 @@ sudo setcap cap_net_admin=ep /usr/local/bin/fnport
 /usr/local/bin/fnport
 ```
 
-`CAP_NET_ADMIN` нужен для `/dev/net/tun`, адреса интерфейса и маршрутов. Используйте группу, в которой только доверенные пользователи. После замены бинарника повторите `setcap`. Запускайте программу от своего пользователя.
+Или после сборки выполните `./linux/install.sh`. Скрипт установит бинарник в `/usr/local/bin/fnport`, назначит `CAP_NET_ADMIN`, установит иконку в `${XDG_DATA_HOME:-$HOME/.local/share}/icons/hicolor/256x256/apps/fnport.png` и создаст ярлык `${XDG_DATA_HOME:-$HOME/.local/share}/applications/fnport.desktop` в меню приложений.
+
+`CAP_NET_ADMIN` нужен для `/dev/net/tun`, адреса интерфейса и маршрутов. Используйте группу, в которой только доверенные пользователи. После замены бинарника повторите `setcap`. Запускайте программу от своего пользователя. Для удаления бинарника и ярлыка выполните `sudo rm /usr/local/bin/fnport` и `rm -f "${XDG_DATA_HOME:-$HOME/.local/share}/applications/fnport.desktop"`.
 
 В окне выберите «Настройки» → «Проверить», затем включите fnport на главной. Команда `/usr/local/bin/fnport -headless` запускает fnport без окна и трея с сохранёнными настройками (при первом запуске — со стандартными). Остановка: Ctrl+C или SIGTERM.
 

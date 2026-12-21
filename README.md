@@ -37,13 +37,44 @@ sudo apt install golang-go gcc pkg-config libcap2-bin libx11-dev libx11-xcb-dev 
   libwayland-dev wayland-protocols libegl-dev xdg-utils
 ```
 
-Требуется Go 1.25 или новее. Из корня репозитория выполните:
+Требуется Go 1.25 или новее. Если команда `go` не найдена, установите Go:
+
+```sh
+# Arch Linux
+sudo pacman -S --needed go
+
+# Debian / Ubuntu
+sudo apt install golang-go
+```
+
+Для Debian или Ubuntu проверьте версию командой `go version`: пакет дистрибутива может быть старше 1.25.
+В таком случае установите актуальный Go с [официального сайта](https://go.dev/doc/install). После ручной установки добавьте его в PATH:
+
+```sh
+export PATH=/usr/local/go/bin:$PATH
+```
+
+Если Go установлен нестандартно и скрипт не находит его лицензию, укажите файл явно:
+
+```sh
+FNPORT_GO_LICENSE=/путь/к/лицензии/Go ./linux/build.sh
+```
+
+Из корня репозитория выполните:
 
 ```sh
 ./linux/build.sh
 sudo install -o root -g "$(id -gn)" -m 0750 windows/dist/fnport /usr/local/bin/fnport
 sudo setcap cap_net_admin=ep /usr/local/bin/fnport
 ```
+
+Эти команды также можно заменить установочным скриптом. Он дополнительно создаст ярлык в меню приложений:
+
+```sh
+./linux/install.sh
+```
+
+Ярлык будет создан в `${XDG_DATA_HOME:-$HOME/.local/share}/applications/fnport.desktop`, а иконка — в `${XDG_DATA_HOME:-$HOME/.local/share}/icons/hicolor/256x256/apps/fnport.png`.
 
 Запускайте программу от своего пользователя:
 
@@ -55,8 +86,7 @@ fnport
 
 ```sh
 FNPORT_HEADLESS=1 ./linux/build.sh
-sudo install -o root -g "$(id -gn)" -m 0750 windows/dist/fnport /usr/local/bin/fnport
-sudo setcap cap_net_admin=ep /usr/local/bin/fnport
+./linux/install.sh
 fnport -headless
 ```
 
