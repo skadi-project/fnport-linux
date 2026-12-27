@@ -27,7 +27,7 @@ import (
 	"time"
 )
 
-var version = "dev"
+var version = "0.7.5"
 
 func loadFakes() []fakeFile {
 	var out []fakeFile

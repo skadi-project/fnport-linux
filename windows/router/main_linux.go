@@ -16,7 +16,7 @@ import (
 	"golang.org/x/sys/unix"
 )
 
-var version = "dev"
+var version = "0.7.5"
 
 func main() {
 	unix.Umask(0o077)

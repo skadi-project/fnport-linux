@@ -21,7 +21,7 @@ import (
 // The program around the engine: turning it on and off, the log, the summary of game flows,
 // and a version number the window watches to know when to redraw.
 
-var version = "dev"
+var version = "0.7.5"
 
 // AWS in Europe where Epic's game servers and beacons live (the same list as fnport-routes.cmd)
 var awsEU = []string{"3.0.0.0/8", "13.32.0.0/11", "15.0.0.0/8", "18.0.0.0/8", "35.156.0.0/14", "35.176.0.0/13", "51.44.0.0/16"}
